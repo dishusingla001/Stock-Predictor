@@ -1,0 +1,2 @@
+# Preserve exact bytes for snapshot checksum validation.
+data/market_context_*/*.csv -text
