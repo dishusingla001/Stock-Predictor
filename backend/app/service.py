@@ -1,5 +1,7 @@
 """Load trusted local artifacts once and serve forecasts without mutating project data."""
+from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
+from threading import Lock
 import hashlib
 import json
 import logging
@@ -13,6 +15,7 @@ from src.market_features import stock_features
 from src.model_features import metadata_features, metadata_threshold, up_probability
 
 from .config import Settings
+from .explanations import build_explanation
 from .schemas import ExperimentalEvaluation
 
 LOGGER = logging.getLogger(__name__)
@@ -134,6 +137,8 @@ class StockService:
             self.model_ids[stock] = hashlib.sha256(identity).hexdigest()[:16]
         self._load_performance()
         self.experiments = self._load_experiments()
+        self._explanation_cache = {}
+        self._explanation_locks = {stock: Lock() for stock in self.models}
 
     def _load_performance(self):
         results = pd.read_csv(self.root / "data" / "processed" / "test_results.csv").set_index("Stock")
@@ -263,3 +268,27 @@ class StockService:
         rows = [row.copy() for row in self.performance_rows.values()]
         return {"active_models": rows, "mean_active_historical_accuracy": float(np.mean([row["accuracy"] for row in rows])),
                 "experiments": self.experiments}
+
+    def explanation(self, symbol):
+        stock = self.symbol(symbol)
+        with self._explanation_locks[stock]:
+            if stock not in self._explanation_cache:
+                info = self.metadata.loc[stock]
+                prediction = self.prediction(stock)
+                try:
+                    values = build_explanation(
+                        self.models[stock], self.scalers[stock], metadata_features(info),
+                        self.features[stock].tail(1), self.features[stock], info["Refit_End"],
+                    )
+                    if not np.isclose(values["up_probability"], prediction["up_probability"], atol=1e-7, rtol=0):
+                        raise ValueError("The explanation does not match the current forecast.")
+                except (ValueError, TypeError, KeyError) as exc:
+                    LOGGER.warning("Explanation unavailable for %s: %s", stock, exc)
+                    raise ServiceUnavailable("The forecast is available, but its explanation could not be computed from the loaded history.") from exc
+                self._explanation_cache[stock] = {
+                    "symbol": stock, "model": prediction["model"], "model_id": prediction["model_id"],
+                    "data_date": prediction["data_date"], "model_trained_through": prediction["model_trained_through"],
+                    "direction": prediction["direction"], "decision_threshold": prediction["decision_threshold"],
+                    **values,
+                }
+            return deepcopy(self._explanation_cache[stock])

@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import Settings
 from .news import NewsService, NewsUnavailable
-from .schemas import Error, Health, ModelPerformance, NewsFeed, PerformanceOverview, Prediction, PriceHistory, StockList
+from .schemas import Error, ForecastExplanation, Health, ModelPerformance, NewsFeed, PerformanceOverview, Prediction, PriceHistory, StockList
 from .service import ServiceUnavailable, StockService, UnknownStock
 
 LOGGER = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         application.state.service = None
 
     application = FastAPI(
-        title="StockSight API", version="0.2.0", lifespan=lifespan,
+        title="StockSight API", version="0.3.0", lifespan=lifespan,
         description="Local five-trading-day stock forecasts, OHLCV history, and clearly scoped evaluation results. "
                     "Predictions use active saved models; experimental scores are reported separately.",
     )
@@ -93,6 +93,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                      responses=ERROR_RESPONSES, tags=["Predictions"])
     def prediction(symbol: Symbol, service: Service):
         return service.prediction(symbol)
+
+    @application.get("/api/v1/stocks/{symbol}/explanation", response_model=ForecastExplanation,
+                     responses=ERROR_RESPONSES, tags=["Explanations"])
+    def stock_explanation(symbol: Symbol, service: Service):
+        """Exact contributions to the active forecast, relative to historical median inputs."""
+        return service.explanation(symbol)
 
     @application.get("/api/v1/stocks/{symbol}/news", response_model=NewsFeed,
                      responses=ERROR_RESPONSES, tags=["News"])

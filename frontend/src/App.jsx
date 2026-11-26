@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Icon from './components/Icon.jsx';
 import PriceChart from './components/PriceChart.jsx';
 import NewsPanel from './components/NewsPanel.jsx';
+import ExplanationPanel from './components/ExplanationPanel.jsx';
 import { useMarketData } from './hooks/useMarketData.js';
 import { compact, dateLabel, money, number, percent, priceChange, signed } from './format.js';
 
@@ -25,6 +26,7 @@ function Sidebar({ overview, symbol, selectStock }) {
     <nav className="workspace-nav">
       <a className="nav-item nav-primary" href="#overview"><Icon name="grid" size={18}/>Overview<span className="nav-pill">5D</span></a>
       <a className="nav-item" href="#history-title"><Icon name="chart" size={18}/>Price history</a>
+      <a className="nav-item" href="#explanation"><Icon name="info" size={18}/>Forecast explanation</a>
       <a className="nav-item" href="#news"><Icon name="info" size={18}/>News &amp; sentiment</a>
       <a className="nav-item" href="#evaluation"><Icon name="activity" size={18}/>Model evaluation</a>
     </nav>
@@ -136,6 +138,7 @@ export default function App() {
             </div>
             <div className="analysis-grid"><PriceChart key={symbol} history={stock.history} symbol={symbol}/><ForecastCard prediction={stock.prediction}/></div>
             <Indicators prediction={stock.prediction}/>
+            <ExplanationPanel key={symbol} prediction={stock.prediction}/>
           </>}
           <NewsPanel symbol={symbol} refreshKey={newsVersion}/>
           <Evaluation performance={overview.performance} symbol={symbol} selectStock={selectStock}/>

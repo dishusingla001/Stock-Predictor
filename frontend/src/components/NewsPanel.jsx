@@ -1,6 +1,7 @@
 import Icon from './Icon.jsx';
 import { useNews } from '../hooks/useNews.js';
 import { newsTime } from '../format.js';
+import { sentimentExplanation } from '../explanation-format.js';
 
 export default function NewsPanel({ symbol, refreshKey }) {
   const { loading, data, error, retry } = useNews(symbol, refreshKey);
@@ -28,6 +29,7 @@ export default function NewsPanel({ symbol, refreshKey }) {
             <div className="news-item-copy">
               <a href={article.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{article.title}<span className="sr-only"> (opens in a new tab)</span></a>
               <div className="news-byline"><span>{article.source}</span><span aria-hidden="true">&middot;</span><time dateTime={article.published_at}>{newsTime(article.published_at)}</time></div>
+              <details className="sentiment-help"><summary>Why this label?</summary><p>{sentimentExplanation(article.sentiment_score)}</p></details>
             </div>
             <span className={'sentiment-badge sentiment-' + article.sentiment}>{article.sentiment}</span>
           </li>)}</ul>

@@ -276,3 +276,43 @@ write market data, reports, or model artifacts.
 
 Offline news coverage: `.\venv\Scripts\python.exe -B -m unittest discover -s tests -p test_news.py -v`.
 Browser coverage is included in `npm --prefix frontend run test:e2e`.
+
+## Forecast and news explanations
+
+The dashboard's **Why this forecast?** panel explains the selected active model's
+latest forecast. It includes definitions and units for every model input, latest
+and reference input values, ranked contributions to P(UP), and the saved decision
+threshold. It also distinguishes forecast probabilities, dated historical
+accuracy, headline sentiment, and contribution units.
+
+`GET /api/v1/stocks/{symbol}/explanation` serves the same results, including
+model identity, data date, reference-history dates, and reconstruction checks.
+Explanations load separately; an unavailable explanation does not block forecasts.
+
+All current models have seven inputs. A small exact Shapley implementation
+evaluates all 128 combinations of reference and latest inputs through the actual
+saved model, including its saved scaler. The reference probability plus all
+contributions equals the forecast's P(UP), before rounding. Contributions are
+changes in probability (displayed as percentage points), not accuracy scores.
+The approach works with the active Logistic Regression, Random Forest, and
+XGBoost models without retraining or adding a SHAP dependency. See the
+[exact enumeration methodology](https://shap.readthedocs.io/en/latest/generated/shap.ExactExplainer.html).
+
+Each reference input is the median from finite, complete rows of the loaded
+historical snapshot on or before the model's saved training cutoff. Provider
+revisions mean these rows are not necessarily the original training matrix.
+The synthetic median vector is not an observed trading day or the historical
+training-majority accuracy baseline. Correlated features can yield unrealistic
+combinations; contributions describe model behavior relative to this reference,
+not causal stock-price drivers or evidence of future accuracy. Changing the
+reference would change the attribution. Exact computation is limited to ten
+inputs and returns 503 if no usable reference exists. Results are cached in
+memory per loaded stock/model/data snapshot and reset on server restart.
+
+Each headline also has **Why this label?**, which explains its actual VADER
+compound score and the inclusive +/-0.05 thresholds. Scores describe wording,
+not model confidence, full-article analysis, or price direction. News remains
+outside the prediction model.
+
+Rebuild the dashboard and restart the backend after updating. Run the existing
+Python, frontend unit, and browser suites to verify explanations.

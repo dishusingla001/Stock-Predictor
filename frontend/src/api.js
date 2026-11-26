@@ -42,3 +42,7 @@ export async function loadStock(symbol, signal) {
 export async function loadNews(symbol, signal) {
   return request('/api/v1/stocks/' + encodeURIComponent(symbol) + '/news', { signal, timeout: 10000 });
 }
+
+export async function loadExplanation(symbol, signal) {
+  return request('/api/v1/stocks/' + encodeURIComponent(symbol) + '/explanation', { signal });
+}

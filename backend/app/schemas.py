@@ -160,3 +160,39 @@ class NewsFeed(Response):
     sentiment_method: str = "VADER 3.3.2; English headline only; compound thresholds +0.05/-0.05."
     sentiment_note: str = "Headline tone only, not a probability, measured accuracy, or trading recommendation. Financial context may be misread. Does not affect the stock forecast."
     detail: str | None = None
+
+# Explanations describe the saved model's behavior relative to a stated reference.
+class FeatureContribution(Response):
+    feature: str
+    title: str
+    unit: Literal["points", "INR", "percent", "shares", "number"]
+    description: str
+    value: float
+    reference_value: float
+    contribution_to_up_probability: Annotated[float, Field(ge=-1, le=1)]
+    effect: Literal["toward_up", "toward_down", "unchanged"]
+
+
+class ForecastExplanation(Response):
+    symbol: str
+    model: str
+    model_id: str
+    model_scope: Literal["active"] = "active"
+    data_date: date
+    model_trained_through: date
+    direction: Literal["UP", "DOWN"]
+    decision_threshold: Probability
+    up_probability: Probability
+    reference_probability: Probability
+    contribution_sum: float
+    reconstruction_error: float = Field(ge=0)
+    coalitions_evaluated: int = Field(ge=2, le=1024)
+    method: Literal["exact_single_reference_shapley"] = "exact_single_reference_shapley"
+    reference_kind: Literal["loaded_history_medians"] = "loaded_history_medians"
+    reference_start: date
+    reference_end: date
+    reference_rows: int = Field(ge=1)
+    features: list[FeatureContribution]
+    explanation_note: str = "Contributions describe this model relative to one synthetic reference input. They are not causal effects, probabilities, or measured accuracy."
+    reference_note: str = "Each reference value is a median from the loaded price history through the saved training cutoff. This is not the original stored training matrix or an observed trading day. Correlated inputs can produce unrealistic combinations."
+    news_used_by_model: Literal[False] = False

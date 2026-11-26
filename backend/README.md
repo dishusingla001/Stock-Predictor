@@ -97,3 +97,20 @@ an empty article list. Unknown symbols return 404, malformed symbols 422.
 The route works independently of model readiness and never changes predictions.
 Set `STOCKSIGHT_NEWS_ENABLED=false` for offline operation; other endpoints remain
 available. Refreshing the panel respects the provider cache.
+
+## Forecast explanations
+
+`GET /api/v1/stocks/{symbol}/explanation` returns exact single-reference Shapley
+contributions to the current active forecast's P(UP), feature definitions/units,
+input and reference values, cutoff/reference dates, model identity, direction
+threshold, and a numerical reconstruction check. All model inputs are included
+and ranked by absolute contribution. The saved scaler is applied to every
+coalition before inference. Responses are cached per stock until restart.
+
+The reference uses loaded historical medians through `Refit_End`, not the
+original training matrix. Its synthetic values may not describe a real session.
+This is local attribution relative to a specified reference, not causal analysis
+or global feature importance. See the root README for methodology and limits.
+Missing reference history, unsupported input counts above ten, or inconsistent
+probabilities return 503 for this endpoint only. Unknown symbols return 404 and
+malformed symbols return 422. Requests never train models or write data/reports.

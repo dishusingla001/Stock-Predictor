@@ -67,3 +67,18 @@ news. No news score is shown as prediction confidence, and forecasts are unchang
 Browser tests use provider fixtures for deterministic outage, cache, empty,
 switching, mobile, and refresh checks. The backend tests exercise actual VADER
 classification and feed parsing offline.
+
+## Explanations
+
+The **Why this forecast?** panel follows the indicator cards. It fetches exact
+model contributions independently, verifies model/date/probability identity
+against the displayed forecast, and clears obsolete responses on stock changes.
+It shows reference P(UP), total contribution, latest P(UP), the saved threshold
+rule, and all input effects in percentage points. Expand each input for its
+definition, or expand the methodology and metric-reading guides.
+
+Headlines have **Why this label?** with the actual VADER score and the threshold
+that produced its label. No sentiment score becomes prediction confidence.
+Browser checks cover all active model types/stocks, unavailable/retry and
+mismatched responses, stock-switch races, definitions, sentiment, and mobile
+layout. Unit checks verify percentage-point formatting and sentiment boundaries.

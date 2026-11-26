@@ -204,6 +204,7 @@ class BackendTests(unittest.TestCase):
             before = hash_files(self.root)
             for _ in range(3):
                 self.assertEqual(client.get("/api/v1/stocks/RELIANCE/prediction").status_code, 200)
+                self.assertEqual(client.get("/api/v1/stocks/RELIANCE/explanation").status_code, 200)
             self.assertEqual(load.call_count, 2)
         self.assertEqual(hash_files(self.root), before)
         response = client.get("/openapi.json")
@@ -233,6 +234,49 @@ class BackendTests(unittest.TestCase):
         blocked = client.options("/api/v1/stocks", headers={
             "Origin": "https://unconfigured.example", "Access-Control-Request-Method": "GET"})
         self.assertNotIn("access-control-allow-origin", blocked.headers)
+
+    def test_explanation_matches_forecast_and_reference_cutoff(self):
+        client = self.client()
+        prediction = client.get("/api/v1/stocks/RELIANCE/prediction").json()
+        response = client.get("/api/v1/stocks/reliance.ns/explanation")
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["model_id"], prediction["model_id"])
+        self.assertEqual(result["data_date"], prediction["data_date"])
+        self.assertEqual(result["direction"], prediction["direction"])
+        self.assertEqual(result["decision_threshold"], .6)
+        self.assertAlmostEqual(result["up_probability"], prediction["up_probability"], places=7)
+        self.assertAlmostEqual(result["reference_probability"] + sum(row["contribution_to_up_probability"] for row in result["features"]), prediction["up_probability"], places=7)
+        self.assertEqual(set(row["feature"] for row in result["features"]), set(CORE))
+        self.assertEqual(result["reference_end"], self.training_end)
+        self.assertEqual(result["coalitions_evaluated"], 128)
+        self.assertFalse(result["news_used_by_model"])
+        for row in result["features"]:
+            self.assertEqual(row["value"], prediction["indicators"][row["feature"]])
+            self.assertTrue(row["description"])
+        self.assertEqual(client.get("/api/v1/stocks/UNKNOWN/explanation").status_code, 404)
+        self.assertEqual(client.get("/api/v1/stocks/bad-symbol/explanation").status_code, 422)
+
+    def test_explanation_failure_does_not_block_forecast(self):
+        client = self.client()
+        with patch("backend.app.service.build_explanation", side_effect=ValueError("No reference history")):
+            with self.assertLogs("backend.app.service", level="WARNING"):
+                response = client.get("/api/v1/stocks/RELIANCE/explanation")
+            self.assertEqual(response.status_code, 503)
+            self.assertIn("forecast is available", response.json()["detail"])
+            self.assertEqual(client.get("/api/v1/stocks/RELIANCE/prediction").status_code, 200)
+        self.assertEqual(client.get("/api/v1/stocks/RELIANCE/explanation").status_code, 200)
+
+    def test_explanations_are_cached_and_return_independent_values(self):
+        client = self.client()
+        from backend.app.explanations import build_explanation
+        with patch("backend.app.service.build_explanation", wraps=build_explanation) as explain:
+            first = client.get("/api/v1/stocks/RELIANCE/explanation").json()
+            self.assertEqual(client.get("/api/v1/stocks/RELIANCE/explanation").json(), first)
+            self.assertEqual(explain.call_count, 1)
+            direct = client.app.state.service.explanation("RELIANCE")
+            direct["features"][0]["value"] = 999999
+            self.assertEqual(client.get("/api/v1/stocks/RELIANCE/explanation").json(), first)
 
 
 if __name__ == "__main__":
